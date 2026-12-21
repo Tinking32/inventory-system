@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+  <h2 class="text-primary">Consumption and stock query</h2>
+  {% if warehouse_id %}<a class="btn btn-outline-secondary" href="/?warehouse_id={{ warehouse_id }}">Back to warehouse inventory</a>{% endif %}
+</div>
+<p class="text-muted">Shows gross completed consumption issues, excluding opening balances, inbound stock and adjustments. Stock filters use current balances. Each product uses its native inventory count; no packaging or unit conversion is performed.</p>
+{% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+{% if not warehouses %}<div class="alert alert-info">No accessible warehouses. Ask a warehouse manager for access, or <a href="/warehouses">create a warehouse</a>.</div>{% else %}
+<form method="get" action="/inventory/query" class="card card-body mb-4">
+  <div class="row g-3">
+    <div class="col-md-4"><label for="query-warehouse" class="form-label">Warehouse</label>
+      <select id="query-warehouse" name="warehouse_id" class="form-select" required>{% for warehouse in warehouses %}<option value="{{ warehouse.id }}" {{ 'selected' if values.warehouse_id == warehouse.id|string else '' }}>{{ warehouse.name }} ({{ warehouse.code }})</option>{% endfor %}</select>
+    </div>
+    <div class="col-md-4"><label for="query-period" class="form-label">Time period</label>
+      <select id="query-period" name="time_mode" class="form-select"><option value="rolling" {{ 'selected' if values.time_mode == 'rolling' else '' }}>Last N days</option><option value="range" {{ 'selected' if values.time_mode == 'range' else '' }}>Explicit start and end</option></select>
+    </div>
+    <div class="col-md-4"><label for="query-days" class="form-label">Number of days (1–365)</label><input id="query-days" name="window_days" type="number" min="1" max="365" class="form-control" value="{{ values.window_days }}"></div>
+    <div class="col-md-6"><label for="query-start" class="form-label">Start time (inclusive, UTC+08:00)</label><input id="query-start" name="start_at" type="text" placeholder="YYYY-MM-DDTHH:mm:ss" class="form-control" value="{{ values.start_at }}"></div>
+    <div class="col-md-6"><label for="query-end" class="form-label">End time (exclusive, UTC+08:00)</label><input id="query-end" name="end_at" type="text" placeholder="YYYY-MM-DDTHH:mm:ss" class="form-control" value="{{ values.end_at }}"></div>
+    {% for prefix,label in [('outbound','Period consumption quantity'),('stock','Current stock')] %}
+    <div class="col-md-6"><label for="{{ prefix }}-op" class="form-label">{{ label }}</label><div class="input-group">
+      <select id="{{ prefix }}-op" name="{{ prefix }}_op" class="form-select">{% for op,text in [('', 'No filter'),('gt','Greater than >'),('gte','At least ≥'),('lt','Less than <'),('lte','At most ≤'),('eq','Equal to =')] %}<option value="{{ op }}" {{ 'selected' if values[prefix+'_op'] == op else '' }}>{{ text }}</option>{% endfor %}</select>
+      <input name="{{ prefix }}_value" type="number" min="0" max="{{ '2147483647' if prefix == 'stock' else '9223372036854775807' }}" class="form-control" value="{{ values[prefix+'_value'] }}" aria-label="{{ label }} threshold">
+    </div></div>{% endfor %}
+    <div class="col-md-4"><label for="query-sort" class="form-label">Sort by</label><select id="query-sort" name="sort_by" class="form-select">{% for field,label in [('outbound_quantity','Consumption quantity'),('current_stock','Current stock'),('name','Product name'),('sku','SKU'),('last_outbound_at','Last consumption time')] %}<option value="{{ field }}" {{ 'selected' if values.sort_by == field else '' }}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="col-md-4"><label for="query-order" class="form-label">Order</label><select id="query-order" name="order" class="form-select"><option value="desc" {{ 'selected' if values.order == 'desc' else '' }}>Descending</option><option value="asc" {{ 'selected' if values.order == 'asc' else '' }}>Ascending</option></select></div>
+    <div class="col-md-4"><label for="query-size" class="form-label">Rows per page (1–100)</label><input id="query-size" name="page_size" type="number" min="1" max="100" value="{{ values.page_size }}" class="form-control"></div>
+    <div class="col-12"><label class="form-check-label"><input class="form-check-input me-1" type="checkbox" name="include_archived" value="true" {{ 'checked' if values.include_archived in ['true','1','on'] else '' }}>Include historical consumption of archived products</label></div>
+    <div class="col-12"><button class="btn btn-primary" type="submit">Query</button> <a class="btn btn-outline-secondary" href="/inventory/query?warehouse_id={{ warehouse_id }}">Reset filters</a></div>
+  </div>
+</form>
+{% endif %}
+{% if report %}
+<div class="alert alert-light border">
+  <strong>{{ report.warehouse_name }}</strong> · {{ display_time(report.period.start_at) }} (inclusive) to {{ display_time(report.period.end_at) }} (exclusive), UTC+08:00.
+  <br>Consumption issues{% if report.conditions.outbound_filter %} {{ {'gt':'>','gte':'≥','lt':'<','lte':'≤','eq':'='}[report.conditions.outbound_filter.operator] }} {{ report.conditions.outbound_filter.value }}{% else %}No filter{% endif %};
+  Current stock{% if report.conditions.stock_filter %} {{ {'gt':'>','gte':'≥','lt':'<','lte':'≤','eq':'='}[report.conditions.stock_filter.operator] }} {{ report.conditions.stock_filter.value }}{% else %}No filter{% endif %}.
+  Products: {{ 'Include archived products' if report.conditions.include_archived else 'Active products only' }}.
+</div>
+<div class="row g-3 mb-3">{% for label,value in [('Matching products',report.summary.matched_products),('Total matching consumption counts',report.summary.outbound_quantity),('Total matching stock counts',report.summary.current_stock),('Consumption transactions',report.summary.outbound_operations)] %}<div class="col-md-3"><div class="card card-body"><span class="text-muted small">{{ label }}</span><strong class="fs-4">{{ '{:,}'.format(value) }}</strong></div></div>{% endfor %}</div>
+<p class="text-muted small">Totals cover all matching products; the table shows the current page. Current stock always means the current balance, even for a historical period.</p>
+<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>SKU / Product</th><th>Period consumption quantity</th><th>Consumption transactions</th><th>Current stock</th><th>Last consumption time (UTC+08:00)</th></tr></thead><tbody>
+{% for item in report.items %}<tr><td><strong>{{ item.name }}</strong>{% if not item.active %}<span class="badge bg-secondary ms-1">Archived</span>{% endif %}<br><span class="text-muted small">{{ item.sku }}</span></td><td>{{ item.outbound_quantity }}</td><td>{{ item.outbound_operations }}</td><td>{{ item.current_stock }}</td><td>{{ display_time(item.last_outbound_at) }}</td></tr>{% else %}<tr><td colspan="5" class="text-center text-muted py-4">No matching records on this page.</td></tr>{% endfor %}
+</tbody></table></div>
+<nav class="d-flex justify-content-between align-items-center"><span>{{ report.total }} records · Page {{ report.page }} of {{ report.page_count or 1 }}</span><div>{% if report.page > 1 %}<a class="btn btn-outline-primary btn-sm" href="{{ page_url(previous_page) }}">Previous</a>{% endif %} {% if report.page < report.page_count %}<a class="btn btn-outline-primary btn-sm" href="{{ page_url(report.page+1) }}">Next</a>{% endif %}</div></nav>
+{% endif %}
+<script>
+const period = document.getElementById('query-period');
+if (period) {
+  function selectPeriod() {
+    const range = period.value === 'range';
+    document.getElementById('query-days').disabled = range;
+    for (const id of ['query-start','query-end']) {
+      document.getElementById(id).disabled = !range;
+      document.getElementById(id).required = range;
+    }
+  }
+  period.addEventListener('change', selectPeriod);
+  selectPeriod();
+}
+</script>
+{% endblock %}

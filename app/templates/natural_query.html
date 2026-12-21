@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="alert alert-light border">This is the legacy consumption-only report. For inventory value, product questions or system guidance, use the <a href="/assistant">inventory assistant</a>.</div>
+<h1 class="h3">Natural-language consumption query</h1>
+<p class="text-muted">Query gross consumption issues and current stock in one warehouse. The default period is the last 30 days. Periods include the start and exclude the end; displayed times use UTC+8.</p>
+{% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+{% if not warehouses %}<div class="alert alert-warning">No accessible warehouses. Contact a warehouse manager.</div>{% endif %}
+<form method="post" action="/inventory/ask" class="card card-body mb-4" id="natural-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label class="form-label" for="warehouse">Warehouse</label>
+  <select class="form-select mb-3" id="warehouse" name="warehouse_id">
+    <option value="">Identify from the question; ask if unclear</option>
+    {% for w in warehouses %}<option value="{{ w.id }}" {% if selected_id == w.id|string %}selected{% endif %}>{{ w.name }} ({{ w.code }})</option>{% endfor %}
+  </select>
+  <label class="form-label" for="question">Your question</label>
+  <textarea class="form-control mb-3" id="question" name="question" rows="3" minlength="1" maxlength="1000" required placeholder="Find products in Shanghai warehouse with consumption above 100 in the last 30 days and current stock at most 30.">{{ question }}</textarea>
+  <button class="btn btn-primary" type="submit" id="natural-submit" {% if not warehouses %}disabled{% endif %}>Parse and query</button>
+  <small class="text-muted mt-2">If clarification is needed, select a warehouse or complete your question and submit again. This page only reads inventory.</small>
+</form>
+{% if result %}
+<div class="alert {% if result.status == 'completed' %}alert-success{% else %}alert-info{% endif %}" role="status">{{ result.message|english_feedback(result.status, "query") }}</div>
+{% if result.warehouse_choices %}<p>Available warehouses: {% for w in result.warehouse_choices %}{{ w.name }} ({{ w.code }}){% if not loop.last %}, {% endif %}{% endfor %}. Select one above and submit again.</p>{% endif %}
+{% if result.report %}
+{% set report = result.report %}
+<h2 class="h5">{{ report.warehouse_name }} · Query results</h2>
+<p>Consumption period: {{ display_time(report.period.start_at) }} (inclusive) to {{ display_time(report.period.end_at) }} (exclusive). Stock basis: current balance.</p>
+<p>{{ report.total }} matching products; total consumption counts: {{ report.summary.outbound_quantity }}; total stock counts: {{ report.summary.current_stock }}. Counts use each product's native inventory unit without conversion.</p>
+<details class="mb-3"><summary>View executed query parameters</summary><pre>{{ result.query.model_dump_json(indent=2) }}</pre></details>
+<div class="table-responsive"><table class="table table-striped"><thead><tr><th>SKU</th><th>Product</th><th>Period consumption quantity</th><th>Consumption transactions</th><th>Current stock</th><th>Last consumption (UTC+8)</th></tr></thead><tbody>
+{% for row in report.items %}<tr><td>{{ row.sku }}</td><td>{{ row.name }}{% if not row.active %} (Archived){% endif %}</td><td>{{ row.outbound_quantity }}</td><td>{{ row.outbound_operations }}</td><td>{{ row.current_stock }}</td><td>{{ display_time(row.last_outbound_at) }}</td></tr>
+{% else %}<tr><td colspan="6">No matching products.</td></tr>{% endfor %}
+</tbody></table></div>
+<p>Page {{ report.page }} of {{ report.page_count }}, {{ report.page_size }} rows per page. Specify page and sort order in your question, or use the <a href="/inventory/query?warehouse_id={{ report.warehouse_id }}">consumption query form</a>.</p>
+{% endif %}
+{% endif %}
+<script>
+document.getElementById('natural-form').addEventListener('submit', function () {
+  const button = document.getElementById('natural-submit');
+  button.disabled = true;
+  button.textContent = 'Parsing and querying…';
+});
+</script>
+{% endblock %}

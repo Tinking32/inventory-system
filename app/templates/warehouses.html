@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Warehouses &amp; stock history</h2>
+<p>Your user ID: {{ request.session.get('user_id') }}. Share it with a warehouse manager to request access.</p>
+<div class="row g-3 mb-4"><div class="col-md-6"><div class="card card-body">
+<h3 class="h5">Your warehouses</h3>
+<ul>{% for warehouse in warehouses %}<li><a href="/warehouses?warehouse_id={{ warehouse.id }}">{{ warehouse.name }} ({{ warehouse.code }})</a> · <a href="/?warehouse_id={{ warehouse.id }}">Inventory</a></li>{% else %}<li>No access granted yet.</li>{% endfor %}</ul>
+</div></div><div class="col-md-6"><form method="post" action="/warehouses" class="card card-body">
+<h3 class="h5">Create a warehouse</h3>
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label>Code<input name="code" pattern="[A-Za-z0-9_-]+" maxlength="50" required class="form-control mb-2"></label>
+<label>Name<input name="name" maxlength="100" required class="form-control mb-2"></label>
+<button class="btn btn-primary">Create</button></form></div></div>
+{% if selected_warehouse %}<h3 class="h4">{{ selected_warehouse.name }} · {{ role }}</h3>
+{% if role == 'manager' %}<form method="post" action="/warehouses/{{ warehouse_id }}/members" class="card card-body mb-3">
+<h4 class="h5">Grant or change access</h4><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<div class="d-flex gap-2"><input name="user_id" type="number" min="1" required class="form-control" placeholder="Registered user ID">
+<select name="role" class="form-select"><option>viewer</option><option>operator</option><option>manager</option></select><button class="btn btn-primary">Save access</button></div></form>{% endif %}
+{% if role in ['operator','manager'] and catalog %}<form method="post" action="/warehouses/{{ warehouse_id }}/movements" class="card card-body mb-3">
+<h4 class="h5">Record stock movement</h4><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="request_key" value="{{ request_key }}">
+<label>Product<select name="product_id" class="form-select mb-2">{% for product in catalog %}<option value="{{ product.id }}">{{ product.sku }} · {{ product.name }}</option>{% endfor %}</select></label>
+<div class="d-flex gap-2 mb-2"><select name="movement_type" class="form-select"><option value="inbound">Inbound (positive)</option><option value="outbound">Consumption issue (negative)</option><option value="adjustment">Stock adjustment (positive or negative)</option></select><input name="quantity_change" type="number" min="-2147483647" max="2147483647" required class="form-control" placeholder="Positive inbound / negative outbound"></div>
+<input name="reason" maxlength="500" required class="form-control mb-2" placeholder="Reason"><button class="btn btn-primary">Record movement</button></form>{% endif %}
+{% if role in ['operator','manager'] and available and destinations %}
+<form method="post" action="/warehouses/{{ warehouse_id }}/transfers" class="card card-body mb-3">
+<h4 class="h5">Transfer stock from {{ selected_warehouse.name }}</h4>
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="request_key" value="{{ request_key }}">
+<div class="row g-2 mb-2">
+<label class="col-md-5">Product<select name="product_id" class="form-select">{% for p,qty in available %}<option value="{{ p.id }}">{{ p.sku }} · {{ p.name }} ({{ qty }} available)</option>{% endfor %}</select></label>
+<label class="col-md-4">Destination<select class="form-select" name="destination_id">{% for w in destinations %}<option value="{{ w.id }}">{{ w.name }} ({{ w.code }})</option>{% endfor %}</select></label>
+<label class="col-md-3">Units<input name="quantity" type="number" min="1" max="2147483647" class="form-control" required></label>
+</div>
+<label>Reason<input name="reason" maxlength="400" required class="form-control mb-2"></label>
+<button class="btn btn-primary">Transfer now</button>
+</form>{% endif %}
+<h4 class="h5">Latest 50 movements</h4><div class="table-responsive"><table class="table"><thead><tr><th>ID</th><th>Product ID</th><th>Type</th><th>Change</th><th>Balance after</th><th>Time (UTC)</th><th>Actor</th><th>Reason</th></tr></thead><tbody>
+{% for movement in movements %}<tr><td>{{ movement.id }}</td><td>{{ movement.product_id }}</td><td>{{ movement.movement_type }}</td><td>{{ movement.quantity_change }}</td><td>{{ movement.balance_after }}</td><td>{{ movement.occurred_at }}</td><td>{{ movement.actor_username }}</td><td>{{ movement.reason|english_reason }}</td></tr>{% else %}<tr><td colspan="8">No movements.</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}
+{% endblock %}

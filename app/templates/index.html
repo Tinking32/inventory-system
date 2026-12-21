@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="text-primary">Inventory Dashboard</h2>
+    <span class="badge bg-secondary">{{ total }} products</span>
+</div>
+
+{% if warehouses %}
+<form action="/" method="get" class="d-flex gap-2 mb-3">
+  <label for="warehouse-picker" class="col-form-label">Warehouse</label>
+  <select id="warehouse-picker" name="warehouse_id" class="form-select" onchange="this.form.submit()">
+    {% for warehouse in warehouses %}<option value="{{ warehouse.id }}" {{ 'selected' if selected_warehouse.id == warehouse.id else '' }}>{{ warehouse.name }} ({{ warehouse.code }})</option>{% endfor %}
+  </select>
+</form>
+{% else %}
+<div class="alert alert-info">{% if web_authenticated %}No warehouse access. Ask a warehouse manager to grant access or <a href="/warehouses">create your own warehouse</a>.{% else %}<a href="/login">Sign in</a> to view warehouse inventory.{% endif %}</div>
+{% endif %}
+<div id="react-assistant" data-view="dashboard">
+<!-- Spotlight Ask AI -->
+<div class="card mb-4 border-primary">
+    <div class="card-body py-3">
+        <form id="ask-form" class="d-flex align-items-center gap-3">
+            <span class="text-nowrap fw-bold text-primary">Inventory assistant</span>
+            <input type="text" id="ask-input" class="form-control form-control-lg border-0 shadow-none"
+                   placeholder="What do we have, and what is the total inventory value?" autocomplete="off" maxlength="2000" required>
+            <button type="submit" class="btn btn-primary px-4">Ask</button>
+        </form>
+        <div id="ask-result" class="mt-3" style="display:none;"></div>
+        <p class="text-muted small mb-0 mt-2">Model-assisted answers about this inventory system and its business. <a href="/assistant{% if warehouse_id %}?warehouse_id={{ warehouse_id }}{% endif %}">Open assistant and database evidence</a>.</p>
+    </div>
+</div>
+
+</div>
+{% include "_assistant_assets.html" %}
+<div class="card mb-4">
+    <div class="card-body">
+        <canvas id="stockChart" style="max-height: 300px;"></canvas>
+    </div>
+</div>
+
+<div class="row mb-3">
+    <div class="col-md-6">
+        <form action="/" method="GET">
+            {% if warehouse_id %}<input type="hidden" name="warehouse_id" value="{{ warehouse_id }}">{% endif %}
+            <div class="input-group">
+                <input type="text" name="q" class="form-control" placeholder="Search product name..." value="{{ query or '' }}">
+                <button type="submit" class="btn btn-outline-primary">Search</button>
+                <a href="/?warehouse_id={{ warehouse_id }}" class="btn btn-outline-secondary">Reset</a>
+            </div>
+        </form>
+    </div>
+    <div class="col-md-6 text-end">
+        {% if can_operate %}<a href="/add?warehouse_id={{ warehouse_id }}" class="btn btn-success">+ Add New Item</a>{% else %}<a href="/login" class="btn btn-outline-primary">Sign in to manage inventory</a>{% endif %}
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th><a href="/?warehouse_id={{ warehouse_id }}&sort_by=id&order={{ 'desc' if sort_by == 'id' and order == 'asc' else 'asc' }}&q={{ (query or '')|urlencode }}" class="text-white text-decoration-none">ID {{ '▲' if sort_by == 'id' and order == 'asc' else '▼' if sort_by == 'id' and order == 'desc' else '↕' }}</a></th>
+                    <th>Product</th>
+                    <th>Category</th>
+                    <th><a href="/?warehouse_id={{ warehouse_id }}&sort_by=quantity&order={{ 'desc' if sort_by == 'quantity' and order == 'asc' else 'asc' }}&q={{ (query or '')|urlencode }}" class="text-white text-decoration-none">Qty {{ '▲' if sort_by == 'quantity' and order == 'asc' else '▼' if sort_by == 'quantity' and order == 'desc' else '↕' }}</a></th>
+                    <th><a href="/?warehouse_id={{ warehouse_id }}&sort_by=price&order={{ 'desc' if sort_by == 'price' and order == 'asc' else 'asc' }}&q={{ (query or '')|urlencode }}" class="text-white text-decoration-none">Price ($) {{ '▲' if sort_by == 'price' and order == 'asc' else '▼' if sort_by == 'price' and order == 'desc' else '↕' }}</a></th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                <tr class="{{ 'table-danger' if item.is_low_stock else '' }}">
+                    <td>{{ item.id }}</td>
+                    <td>
+                        <strong>{{ item.name }}</strong><br><small class="text-muted">{{ item.sku }}</small>
+                        {% if item.is_low_stock %}<span class="badge bg-danger ms-2">Low</span>{% endif %}
+                    </td>
+                    <td><span class="text-muted">{{ item.category.name if item.category else '-' }}</span></td>
+                    <td>{{ item.quantity }}</td>
+                    <td>${{ "%.2f"|format(item.price) }}</td>
+                    <td>
+                        {% if can_operate %}
+                        <a href="/edit/{{ item.id }}?warehouse_id={{ warehouse_id }}" class="btn btn-warning btn-sm">Edit</a>
+                        {% if can_manage %}<form action="/delete/{{ item.id }}" method="post" class="d-inline" data-confirm="Archive this product and retain its stock history?">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <input type="hidden" name="warehouse_id" value="{{ warehouse_id }}"><button type="submit" class="btn btn-danger btn-sm">Archive</button>
+                        </form>{% endif %}
+                        {% else %}<span class="text-muted">Read only</span>{% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted py-5">No items found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<nav class="d-flex justify-content-between mt-3" aria-label="Product pages">
+    <span>Page {{ page }} / {{ page_count }}</span>
+    <div>
+    {% if page > 1 %}<a class="btn btn-outline-primary btn-sm" href="/?warehouse_id={{ warehouse_id }}&page={{ page-1 }}&sort_by={{ sort_by }}&order={{ order }}&q={{ query|urlencode }}">Previous</a>{% endif %}
+    {% if page < page_count %}<a class="btn btn-outline-primary btn-sm" href="/?warehouse_id={{ warehouse_id }}&page={{ page+1 }}&sort_by={{ sort_by }}&order={{ order }}&q={{ query|urlencode }}">Next</a>{% endif %}
+    </div>
+</nav>
+
+<script>
+// Ask AI — spotlight search
+document.getElementById('ask-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const input = document.getElementById('ask-input');
+    const result = document.getElementById('ask-result');
+    const question = input.value.trim();
+    if (!question) return;
+    const button = this.querySelector('button[type="submit"]');
+    button.disabled = true;
+
+    result.style.display = 'block';
+    result.className = 'alert alert-info mt-3';
+    result.textContent = 'Asking the inventory assistant…';
+
+    try {
+        const res = await fetch('/api/assistant', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({question: question, warehouse_id: {{ warehouse_id|tojson }}})
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            const detail = typeof data.detail === 'string' ? data.detail : data.detail?.message;
+            throw new Error(detail || 'Unable to answer this question. Please try again.');
+        }
+        result.textContent = `Q: ${question}\nA: ${data.answer}\n\nDatabase lookups: ${data.evidence.length}`;
+        result.style.whiteSpace = 'pre-wrap';
+    } catch (err) {
+        result.className = 'alert alert-danger mt-3';
+        result.textContent = err.message || 'Unable to answer this question. Please try again.';
+    } finally {
+        button.disabled = false;
+    }
+});
+
+// Chart
+const labels = {{ chart_labels|tojson }};
+const dataPoints = {{ chart_values|tojson }};
+new Chart(document.getElementById('stockChart'), {
+    type: 'bar',
+    data: {
+        labels: labels,
+        datasets: [{ label: 'Stock (Top 10)', data: dataPoints,
+            backgroundColor: 'rgba(54, 162, 235, 0.6)', borderColor: 'rgba(54, 162, 235, 1)', borderWidth: 1 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true }, x: { ticks: { maxRotation: 45 } } }, maxBarThickness: 80 }
+});
+</script>
+{% endblock %}

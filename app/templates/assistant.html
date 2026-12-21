@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+{% if not error and not result %}<div id="react-assistant" data-view="workspace">{% endif %}
+<h1 class="h3">Inventory assistant</h1>
+<p class="text-muted">Ask about your products, stock, reference inventory value, movement history, consumption or how this system works. Answers about live inventory use authorized database queries.</p>
+{% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+<form method="post" action="/assistant" class="card card-body mb-4" id="assistant-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="assistant-warehouse" class="form-label">Warehouse context</label>
+    <select id="assistant-warehouse" name="warehouse_id" class="form-select mb-3">
+        <option value="">Use the warehouse named in the question; ask if unclear</option>
+        {% for w in warehouses %}<option value="{{ w.id }}" {% if selected_id == w.id|string %}selected{% endif %}>{{ w.name }} ({{ w.code }})</option>{% endfor %}
+    </select>
+    <label for="assistant-question" class="form-label">Your question</label>
+    <textarea id="assistant-question" name="question" rows="3" maxlength="2000" required class="form-control mb-3" placeholder="What do we have, and what is the total reference inventory value?">{{ question }}</textarea>
+    <button type="submit" class="btn btn-primary" id="assistant-submit">Ask assistant</button>
+    <small class="text-muted mt-2">You can also ask how to record inbound stock, why a preview expired or what a warehouse role permits. This assistant reads and explains; stock changes use the normal preview and confirmation workflow. Submit a complete question each time.</small>
+</form>
+{% if result %}
+<section class="card card-body mb-3" aria-label="Assistant answer">
+    <h2 class="h5">{{ 'Clarification needed' if result.status == 'clarification_required' else 'Answer' }}</h2>
+    <div style="white-space: pre-wrap; overflow-wrap: anywhere;">{{ result.answer }}</div>
+    <p class="small text-muted mt-3 mb-0">{{ result.model_requests }} model request(s) · {{ result.evidence|length }} database lookup(s)</p>
+    {% if result.routes %}
+    <details class="mt-2"><summary>Model routing</summary><ol>
+        {% for route in result.routes %}
+        <li>{{ route.model }} · {{ route.tier }} · {{ route.source }} · {{ route.calls }} provider call(s)</li>
+        {% endfor %}
+    </ol></details>
+    {% endif %}
+</section>
+{% for evidence in result.evidence %}
+<details class="card card-body mb-3"><summary>Database evidence: {{ evidence.tool }} · warehouse {{ evidence.warehouse_id }}</summary><pre class="mt-3" style="white-space: pre-wrap; overflow-wrap: anywhere;">{{ evidence.data|tojson(indent=2) }}</pre></details>
+{% endfor %}
+{% endif %}
+<script>
+document.getElementById('assistant-form').addEventListener('submit', function () {
+    const button = document.getElementById('assistant-submit');
+    button.disabled = true;
+    button.textContent = 'Asking the inventory assistant…';
+});
+</script>
+{% if not error and not result %}</div>
+{% include "_assistant_assets.html" %}
+{% endif %}
+{% endblock %}

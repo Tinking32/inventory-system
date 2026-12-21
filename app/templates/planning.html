@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="h3">Inventory planning</h1>
+<p class="text-secondary">Recommendations only. Daily usage includes completed issues. No usage means no suggested order. Target days must cover lead time.</p>
+<form class="card card-body mb-3" method="get">
+  <div class="row g-2 align-items-end">
+    <label class="col-sm">Warehouse
+      <select class="form-select" name="warehouse_id">
+        {% for w in warehouses %}<option value="{{ w.id }}" {% if w.id == warehouse_id %}selected{% endif %}>{{ w.name }}</option>{% endfor %}
+      </select>
+    </label>
+    {% for key,title,minimum,maximum in [('days','Usage days',1,730),('lead_days','Lead days',0,365),('safety_stock','Safety units',0,2147483647),('target_days','Target days',1,730),('abc_days','ABC days',1,1825)] %}
+    <label class="col-sm">{{ title }}<input class="form-control" type="number" name="{{ key }}" min="{{ minimum }}" max="{{ maximum }}" value="{{ report[key] }}" required></label>
+    {% endfor %}
+    <div class="col-sm-auto"><button class="btn btn-primary">Calculate</button> <button class="btn btn-outline-success" formaction="/api/inventory/planning.xlsx">Export Excel</button></div>
+  </div>
+</form>
+<h2 class="h5">{{ report.warehouse }} · {{ report['items']|length }} items</h2>
+<details class="mb-3"><summary>How the reports are calculated</summary><p>ABC ranks issued units at current prices. A covers the first 80% of value, B through 95%, then C. The item crossing a boundary stays in its starting group.</p>
+<p>Slow after 60 days and dead after 180 days without an issue. For never-issued items the clock starts at first receipt.</p>
+<p>Issues on {{ report.anomaly_date }} (UTC+8) vs. 7–30 prior full days. High or low means more than three standard deviations from average. A change from a constant baseline is flagged separately.</p>
+</details>
+{% set selected = request.query_params.get('view','Replenishment') %}
+{% if selected not in sections %}{% set selected = 'Replenishment' %}{% endif %}
+<nav class="nav nav-pills mb-3" aria-label="Planning views">
+{% for title in sections %}
+<a href="{{ request.url.include_query_params(view=title) }}" class="nav-link {{ 'active' if selected == title }}">{{ title }}</a>
+{% endfor %}
+</nav>
+{% set columns, rows = sections[selected] %}
+<div class="table-responsive bg-white">
+<table class="table table-hover align-middle text-nowrap">
+<thead class="table-light"><tr>{% for key in columns %}<th>{{ 'SKU' if key == 'sku' else key.replace('_',' ')|title }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in rows %}
+<tr>{% for key in columns %}
+<td class="{{ 'fw-bold text-danger' if (key == 'suggested_order' and row[key]) or row[key] in ['High','Low','Dead','Changed from constant'] }}">
+{% if row[key] is none %}—{% elif key == "last_issue" %}{{ row[key].date() }}{% elif key in ['price','usage_value'] %}{{ "%.2f"|format(row[key]) }}{% else %}{{ row[key] }}{% endif %}
+</td>{% endfor %}</tr>
+{% else %}<tr><td colspan="{{ columns|length }}">No matching products in this warehouse.</td></tr>{% endfor %}
+</tbody></table>
+</div>
+{% endblock %}

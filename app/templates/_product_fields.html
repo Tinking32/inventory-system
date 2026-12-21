@@ -1,0 +1,29 @@
+<p class="text-muted">Warehouse: {{ selected_warehouse.name }}</p>
+<input type="hidden" name="warehouse_id" value="{{ warehouse_id }}">
+{% if item %}<input type="hidden" name="balance_version" value="{{ item.balance_version }}">{% endif %}
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<div class="mb-3">
+  <label class="form-label" for="product-name">Product name</label>
+  <input id="product-name" {{ "readonly" if not can_edit_metadata else "" }} name="name" class="form-control" maxlength="100" required value="{{ values.get('name', item.name if item else '') }}">
+</div>
+<div class="mb-3">
+  <label class="form-label" for="product-category">Category</label>
+  {% set selected = values.get('category_id', item.category_id if item and item.category_id else '')|string %}
+  <select id="product-category" {{ "disabled" if not can_edit_metadata else "" }} name="category_id" class="form-select">
+    <option value="">-- None --</option>
+    {% for category in categories %}<option value="{{ category.id }}" {{ 'selected' if selected == category.id|string else '' }}>{{ category.name }}</option>{% endfor %}
+  </select>
+  {% if not can_edit_metadata %}<input type="hidden" name="category_id" value="{{ selected }}">{% endif %}
+  <p class="small text-muted mt-1">A category can be suggested from the name when adding an uncategorized item. <a href="/categories">Manage categories</a></p>
+</div>
+<div class="row mb-3">
+  <div class="col"><label class="form-label" for="product-quantity">Quantity</label>
+    <input id="product-quantity" name="quantity" type="number" min="0" max="2147483647" class="form-control" required value="{{ values.get('quantity', item.quantity if item else '') }}">
+  </div>
+  <div class="col"><label class="form-label" for="product-price">Unit price ($)</label>
+    <input id="product-price" {{ "readonly" if not can_edit_metadata else "" }} name="price" type="number" min="0" step="0.01" class="form-control" required value="{{ values.get('price', item.price if item else '') }}">
+  </div>
+</div>
+<div class="mb-3"><label class="form-label" for="product-threshold">Low stock threshold</label>
+  <input id="product-threshold" name="low_stock_threshold" type="number" min="0" max="2147483647" class="form-control" required value="{{ values.get('low_stock_threshold', item.low_stock_threshold if item else 20) }}">
+</div>

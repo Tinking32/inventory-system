@@ -1,0 +1,13 @@
+__pycache__
+*.pyc
+.venv
+frontend/node_modules
+app/static/assistant
+.pytest_cache
+.env
+*.db
+test.db
+.git
+.gitignore
+.vscode
+README.md

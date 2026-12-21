@@ -1,67 +1,22 @@
-# Inventory Management System
+# Inventory Management System v2
 
-A web-based inventory tracking application built with Python (Flask) and SQLAlchemy. Designed to replace manual spreadsheet management with a centralized, SQL-backed solution.
+A full-stack inventory application for tracking products and stock across warehouses, querying consumption, and planning replenishment. Built with FastAPI, SQLAlchemy, Alembic, PostgreSQL or SQLite, a server-rendered dashboard, and a React assistant.
 
-**Live Demo:** [https://jiating-inventory-system.onrender.com/](https://jiating-inventory-system.onrender.com/)
+[Demo deployment](https://inventory-system-v2-1lmj.onrender.com) | [API documentation](https://inventory-system-v2-1lmj.onrender.com/docs)
 
----
+## Run locally
 
-## Project Context
-This project was developed to address data consistency issues often found in manual inventory tracking (e.g., Excel). It provides a structured database schema, real-time data validation, and a centralized dashboard for team accessibility.
+With Python 3.12, clone this repository and run `python -m venv .venv`. Activate it with `.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` on macOS/Linux, then run `python -m pip install -r requirements.txt`.
 
-## Key Features
+Create a local `.env` with `DATABASE_URL=sqlite:///inventory.db`, `APP_ENV=development`, and a fresh `SECRET_KEY` (generate one with `python -c "import secrets; print(secrets.token_hex(32))"`). Keep `.env` and databases private. Demo seeding and the model-backed assistant are disabled by default.
 
-* **Dashboard & Visualization**: Overview of current stock assets with Chart.js integration.
-* **Search & Filtering**: Server-side filtering allowing quick lookup by product name.
-* **Sorting**: Dynamic sorting by Quantity and Unit Price (Ascending/Descending).
-* **Inventory Alerts**: Automatic visual highlighting for items with low stock (< 20 units).
-* **CRUD Operations**: Full Create, Read, Update, and Delete capabilities with SQL persistence.
+On a fresh local database, run `python -m alembic upgrade head`, then `python -m uvicorn app.main:app --reload`. Open `http://localhost:8000` or `/docs` for the API.
 
-## Tech Stack
+## Tests
 
-* **Backend**: Python 3.11, Flask
-* **Database**: SQLite (Local Dev), SQLAlchemy ORM
-* **Frontend**: Bootstrap 5, Jinja2, Chart.js
-* **Deployment**: Render, Gunicorn
+Install test dependencies with `python -m pip install -r requirements-dev.txt` first. Run `python -m pytest -q`. The default suite uses isolated SQLite databases. PostgreSQL-specific tests are skipped unless `INVENTORY_TEST_POSTGRES_URL` points to a dedicated, disposable test database. Never point tests at production.
 
-## Screenshots
 
-![Dashboard Preview](screenshot/dashboard.png)
+## Assistant frontend
 
-## Local Setup
-
-To run this application locally, follow these steps:
-
-1.  **Clone the repository**
-    ```bash
-    git clone [https://github.com/Tinking32/inventory-system.git](https://github.com/Tinking32/inventory-system.git)
-    cd inventory-system
-    ```
-
-2.  **Create and activate a virtual environment**
-    ```bash
-    # Windows
-    python -m venv venv
-    venv\Scripts\activate
-
-    # Mac/Linux
-    python3 -m venv venv
-    source venv/bin/activate
-    ```
-
-3.  **Install dependencies**
-    ```bash
-    pip install -r requirements.txt
-    ```
-
-4.  **Run the application**
-    ```bash
-    python app.py
-    ```
-    Access the app at `http://127.0.0.1:5000`.
-
-## Contact
-
-**Chen Jiating**
-* **Email**: kungchenisblack@gmail.com
-* **GitHub**: [Tinking32](https://github.com/Tinking32)
+With Node.js 24, run `npm ci` and `npm run build` in `frontend/` to build the assistant assets. The Dockerfile builds these assets as part of the image.

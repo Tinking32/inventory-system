@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Natural-language stock issue</h1>
+<p>Create a preview, review it, then confirm. Supports one warehouse, one product and a positive whole number of native inventory items. A preview does not deduct or reserve stock.</p>
+{% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+{% if receipt %}
+<div class="alert alert-success" role="status">{% if receipt.created %}Stock issue completed.{% else %}This issue was already completed. Stock was not deducted again.{% endif %}</div>
+<p>Movement ID: {{ receipt.movement.id }}; Issued quantity: {{ -receipt.movement.quantity_change }}; Balance after this issue: {{ receipt.movement.balance_after }}</p>
+<a href="/warehouses">View stock history</a> · <a href="/inventory/outbound">Start another stock issue</a>
+{% elif result and result.preview %}
+{% set p = result.preview %}
+<div class="alert alert-warning">{{ result.message|english_feedback(result.status, "outbound") }}</div>
+<dl>
+<dt>Warehouse</dt><dd>{{ p.warehouse.name }} ({{ p.warehouse.code }})</dd>
+<dt>Product</dt><dd>{{ p.product.name }} (SKU: {{ p.product.sku }})</dd>
+<dt>Quantity to issue</dt><dd>{{ p.quantity }}</dd>
+<dt>Purpose</dt><dd>{{ p.reason|english_reason }}</dd>
+<dt>Stock change</dt><dd>{{ p.stock_before }} → {{ p.stock_after }}</dd>
+<dt>Preview expires at</dt><dd>{{ p.expires_at }}</dd>
+</dl>
+<form method="post" action="/inventory/outbound/confirm">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<input type="hidden" name="preview_token" value="{{ p.preview_token }}">
+<label><input type="checkbox" name="confirmed" value="true" required> I have checked the warehouse, product and quantity and confirm this stock issue.</label>
+<button class="btn btn-danger" type="submit">Confirm stock issue</button>
+<a class="btn btn-secondary" href="/inventory/outbound">Cancel and start a new preview</a>
+</form>
+{% else %}
+{% if result %}<div class="alert alert-info">{{ result.message|english_feedback(result.status, "outbound") }}</div>{% endif %}
+<form method="post" action="/inventory/outbound/preview">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label for="warehouse_id">Warehouse</label>
+<select class="form-select mb-3" name="warehouse_id" id="warehouse_id">
+<option value="">Select a warehouse</option>
+{% for w in warehouses %}<option value="{{ w.id }}" {% if selected_id|string == w.id|string %}selected{% endif %}>{{ w.name }} ({{ w.code }})</option>{% endfor %}
+</select>
+{% if result and result.product_choices %}
+<label for="product_id">Select a specific product</label><select class="form-select mb-3" name="product_id" id="product_id">
+<option value="">Select a product</option>
+{% for p in result.product_choices %}<option value="{{ p.id }}">{{ p.name }} ({{ p.sku }})</option>{% endfor %}
+</select>{% endif %}
+<label for="question">Stock issue request</label>
+<textarea class="form-control mb-3" name="question" id="question" maxlength="1000" required placeholder="Issue 3 items of SKU PAPER-A4 from the selected warehouse for office use.">{{ question }}</textarea>
+<button class="btn btn-primary" type="submit">Preview without deducting stock</button>
+</form>
+{% endif %}
+{% endblock %}

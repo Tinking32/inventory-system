@@ -1,0 +1,66 @@
+.ia-panel {
+  --ink: #182d46;
+  --blue: #1654bf;
+  --line: #dae3ee;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: var(--ink);
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: white;
+  max-width: 900px;
+  margin: 18px auto 32px;
+  padding: clamp(16px, 4vw, 38px);
+  box-shadow: 0 8px 28px #1b3c6410;
+  overflow-wrap: anywhere;
+}
+.ia-panel *, .ia-panel {box-sizing: border-box}
+.ia-panel header, .ia-panel header div, .ia-compose, .ia-examples {
+  display: flex; align-items: center; gap: 10px;
+}
+.ia-panel header {justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px}
+.ia-symbol {display:grid; place-items:center; width:34px; height:34px; border-radius:10px; background:#e7efff; color:var(--blue); font-size:22px}
+.ia-panel h1 {font-size:clamp(19px, 3vw, 26px); font-weight:680; margin:0; letter-spacing:-.025em}
+.ia-panel .ia-tag {padding:4px 10px; font-size:13px; background:#e0f6ee; border-radius:20px; color:#11654f}
+.ia-panel form p, .ia-panel small, .ia-panel footer {color:#52677d}
+.ia-panel form p {margin: 0 0 22px}
+.ia-panel label {display:block; font-weight:600; font-size:14px; margin-bottom:6px}
+.ia-panel select, .ia-compose {width:100%; border:1px solid #bbcbdc; background:white; border-radius:10px; color:inherit; padding:10px}
+.ia-panel select {margin-bottom:18px; font:inherit}
+.ia-compose {align-items:flex-end}
+.ia-compose:focus-within {outline:3px solid #c8ddff; border-color:var(--blue)}
+.ia-panel textarea {flex:1; min-width:0; padding:8px; font:inherit; color:inherit; resize:vertical; border:0; outline:0}
+.ia-panel button {background:var(--blue); color:white; padding:10px 18px; font:600 14px/1.4 system-ui; border:none; border-radius:8px; cursor:pointer}
+.ia-panel button:enabled:hover {background:#0c3f93; color:white}
+.ia-panel button:disabled {opacity:.55; cursor:default}
+.ia-examples {flex-wrap:wrap; margin-top:14px}
+.ia-examples button {background:#f1f5fa; padding:7px 12px; color:#355878; font-weight:500}
+.ia-panel article, .ia-panel footer {background:none; padding:18px 0 0; margin:20px 0 0; border-top:1px solid var(--line)}
+.ia-panel a, .ia-panel summary {color:var(--blue); font-weight:550; text-decoration:none; font-size:14px; cursor:pointer}
+.ia-panel a:hover {text-decoration:underline}
+.ia-panel article p {white-space:pre-wrap; margin:10px 0}
+.ia-panel footer {font-size:14px}
+.ia-lookup {margin-top:14px; padding:12px; background:#f5f8fc; border-radius:8px}
+.ia-routes {font-size:14px; line-height:1.8; margin:8px 0 0; padding-left:22px}
+.ia-panel pre {max-height:300px; white-space:pre-wrap}
+.ia-scroll {overflow:auto; margin:12px 0; max-height:360px}
+.ia-panel table {border-collapse:collapse; font-size:14px; width:100%; background:white; white-space:nowrap}
+.ia-panel td, .ia-panel th {border-bottom:1px solid var(--line); padding:8px 12px; text-align:left}
+.ia-panel th {text-transform:capitalize; background:#e6eef7; position:sticky; top:0}
+.ia-panel [role=alert] {color:#9a3021; background:#fff1ed; padding:12px; border-radius:8px}
+.ia-panel [role=status], .ia-panel [role=alert] {margin:16px 0 0}
+.ia-compact {max-width:none; padding:18px 22px; margin:0 0 22px}
+.ia-panel td:last-child {white-space:normal; overflow-wrap:anywhere; min-width:115px; max-width:185px; font-size:12px}
+@media(max-width:760px) {
+  .ia-panel thead {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+  .ia-panel table, .ia-panel tbody, .ia-panel tr {display:block}
+  .ia-panel tr {border-bottom:4px solid #e6eef7}
+  .ia-panel td, .ia-panel td:last-child {display:grid; grid-template-columns:40% minmax(0,1fr); gap:10px; max-width:none; padding:7px; white-space:normal; text-align:right; overflow-wrap:anywhere}
+  .ia-panel td::before {content:attr(data-label); color:#52677d; font-size:12px; text-align:left; text-transform:capitalize}
+  .ia-panel td:first-child {font-weight:600}
+}
+@media(max-width:560px) {
+  .ia-compose {flex-direction:column; align-items:stretch}
+  .ia-panel textarea {flex:none; width:100%; min-height:64px}
+  .ia-examples {gap:6px}
+  .ia-compact {padding:14px}
+}
