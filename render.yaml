@@ -3,7 +3,7 @@ services:
     name: inventory-system-v2
     runtime: docker
     repo: https://github.com/Tinking32/inventory-system
-    branch: render-v2
+    branch: main
     plan: free
     healthCheckPath: /check_health
     envVars:
